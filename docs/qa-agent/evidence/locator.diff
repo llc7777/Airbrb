@@ -1,0 +1,5 @@
+--- original-plan.json
++++ healed-plan.json
+@@ QA-LOGIN-01 / clickFormSubmit @@
+- getByRole("button", {name: "Login", exact: true})
++ getByRole("button", {name: "Sign in", exact: true})

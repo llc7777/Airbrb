@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "live-20261208T155222-a7bc2170",
+  "mode": "live",
+  "model": "gemini-4-hydrogen",
+  "started": "2026-12-08T15:52:22.582Z",
+  "scope": "Controlled Chromium login demo with test-only faults",
+  "stages": [
+    {
+      "stage": "Test Design",
+      "state": "failed",
+      "ms": 6113
+    }
+  ],
+  "blocker": "http_503",
+  "status": "Incomplete or unresolved",
+  "apiAttempts": [
+    {
+      "stage": "design",
+      "status": "http_503",
+      "dispatched": true,
+      "ms": 3906
+    },
+    {
+      "stage": "design",
+      "status": "http_503",
+      "dispatched": true,
+      "ms": 1185
+    }
+  ],
+  "remaining": {
+    "minute": 3,
+    "day": 18,
+    "run": 3
+  },
+  "partialReport": true,
+  "elapsedMs": 6113
+}

@@ -2,6 +2,8 @@
 
 The regression suite covers the public landing page, account access, the listing lifecycle, and the booking handoff between two users. Component tests cover rating controls and other UI behavior. Scenario IDs appear in the Playwright test titles and in the local evidence.
 
+The QA agent reuses this browser setup for a separate login-maintenance experiment. Run `npm --prefix frontend run qa:agent:test` for its offline unit checks or `npm --prefix frontend run qa:agent:demo` for the controlled Chromium workflow. [Agent test design](docs/qa-agent/TEST_DESIGN.md) · [Measured results](docs/qa-agent/RESULTS.md)
+
 ## Scenario matrix
 
 | ID | Preconditions and test input | Expected outcome | Test file and title | Mode · local status |
