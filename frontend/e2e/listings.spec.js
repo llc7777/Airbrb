@@ -1,5 +1,6 @@
 import { expect, login, makeAccount, seedAccount, test, waitForAPI } from "./fixtures.js";
 import { availability, cabinThumbnail, fillListing, makeListing } from "./listing-data.js";
+import { captureDemo } from "./demo-capture.js";
 
 const initialThumbnail = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg==";
 
@@ -57,4 +58,5 @@ test("LIST-01 creates, edits, and publishes a listing that survives reload", asy
   } finally {
     await visitor.close();
   }
+  await captureDemo(page, "03-listing-management.png");
 });

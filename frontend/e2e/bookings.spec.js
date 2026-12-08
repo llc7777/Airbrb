@@ -1,5 +1,6 @@
 import { expect, login, makeAccount, seedAccount, test, waitForAPI } from "./fixtures.js";
 import { makeListing, seedPublishedListing, stay } from "./listing-data.js";
+import { captureDemo } from "./demo-capture.js";
 
 async function openBooking(page, checkOut) {
   await page.getByRole("button", { name: "Book Now" }).click();
@@ -81,6 +82,8 @@ for (const [action, status] of [["Accept", "accepted"], ["Decline", "declined"]]
 
       const leaveReview = page.getByRole("button", { name: "Leave a Review" });
       if (status === "accepted") {
+        await expect(leaveReview).toBeVisible();
+        await captureDemo(page, "04-booking-workflow.png");
         await test.step("REV-01 submits a review for the accepted booking", async () => {
           await leaveReview.click();
           const review = page.getByRole("dialog");

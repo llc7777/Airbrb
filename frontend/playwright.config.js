@@ -18,7 +18,10 @@ export default defineConfig({
     screenshot: "only-on-failure",
     timezoneId: "UTC",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [{
+    name: "chromium",
+    use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 1000 } },
+  }],
   webServer: [
     {
       command: "node src/server.js",

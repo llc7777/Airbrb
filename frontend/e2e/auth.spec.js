@@ -1,4 +1,5 @@
 import { expect, fillLogin, fillRegistration, login, makeAccount, seedAccount, test, waitForAPI } from "./fixtures.js";
+import { captureDemo } from "./demo-capture.js";
 
 test("AUTH-01 registers, logs out, and signs back in", async ({ page }) => {
   const account = makeAccount();
@@ -18,6 +19,7 @@ test("AUTH-01 registers, logs out, and signs back in", async ({ page }) => {
   await login(page, account);
   await page.getByRole("button", { name: /my hosting$/i }).click();
   await expect(page.getByRole("heading", { name: "My Hosted Listings" })).toBeVisible();
+  await captureDemo(page, "01-auth-success.png");
 });
 
 test("AUTH-02 rejects an incorrect password without signing in", async ({ page, api }) => {
@@ -29,6 +31,7 @@ test("AUTH-02 rejects an incorrect password without signing in", async ({ page, 
   expect((await loginResponse).status()).toBe(400);
   await expect(page.getByRole("alert")).toContainText("Invalid email or password");
   await expect(page).toHaveURL(/\/login$/);
+  await captureDemo(page, "02-auth-negative.png");
 
   await page.goto("/");
   await expect(page.getByRole("button", { name: /login$/i })).toBeVisible();

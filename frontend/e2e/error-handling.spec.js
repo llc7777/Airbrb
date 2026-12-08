@@ -1,5 +1,6 @@
 import { expect, login, makeAccount, seedAccount, test, waitForAPI } from "./fixtures.js";
 import { fillListing, makeListing } from "./listing-data.js";
+import { captureDemo } from "./demo-capture.js";
 
 test("ERR-01 keeps the listing draft after a simulated 503 and saves it on retry", async ({ page, api }, testInfo) => {
   const host = makeAccount("host");
@@ -37,6 +38,8 @@ test("ERR-01 keeps the listing draft after a simulated 503 and saves it on retry
   const before = await api.get("/listings");
   expect(before.status()).toBe(200);
   expect((await before.json()).listings.filter(({ owner }) => owner === host.email)).toEqual([]);
+  await page.getByLabel(/listing title/i).scrollIntoViewIfNeeded();
+  await captureDemo(page, "05-error-handling.png");
 
   await page.unroute(endpoint, outage);
   const retried = waitForAPI(page, "POST", "/listings/new");
