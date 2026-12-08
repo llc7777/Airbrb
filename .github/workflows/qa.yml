@@ -33,6 +33,7 @@ jobs:
       - run: npm --prefix frontend run build
       - run: npm --prefix frontend test -- --run
       - run: npm --prefix backend test -- --runInBand
+      - run: npm --prefix frontend run qa:agent:test
 
   browser:
     name: Playwright Chromium
@@ -65,3 +66,6 @@ jobs:
             frontend/playwright-report/
             frontend/test-results/
           retention-days: 7
+      - name: Verify offline QA agent with Chromium
+        run: npm run qa:agent:demo -- --scenario login --no-screenshots
+        working-directory: frontend
