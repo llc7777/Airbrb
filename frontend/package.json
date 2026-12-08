@@ -13,7 +13,12 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:report": "playwright show-report",
-    "test:e2e:demo": "node scripts/capture-demo.js"
+    "test:e2e:demo": "node scripts/capture-demo.js",
+    "qa:agent:demo": "node qa-agent/cli.js demo",
+    "qa:agent:live": "node qa-agent/cli.js live",
+    "qa:agent:test": "node --test \"qa-agent/tests/*.unit.js\"",
+    "qa:agent:report": "node qa-agent/cli.js report",
+    "qa:agent:approve": "node qa-agent/cli.js approve"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

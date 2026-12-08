@@ -87,23 +87,46 @@ test("reads credentials from the injected environment or local file", (t) => {
   assert.equal(credential({ GOOGLE_API_KEY: "synthetic-override" }, path), "synthetic-override");
 });
 
-function provider(t, generateContent, overrides = {}) {
+function provider(t, create, overrides = {}) {
   const path = database(t, () => ledger.close());
   const ledger = openLedger(path, limits, () => 100_000);
-  return liveProvider({ key: "synthetic-key", limits, ledger, sdk: { models: { generateContent } },
+  return liveProvider({ key: "synthetic-key", limits, ledger, sdk: { interactions: { create } },
     sleep: async () => {}, ...overrides });
 }
 
 test("validates structured responses using the exact model and one SDK attempt", async (t) => {
-  const live = provider(t, async (input) => {
+  const live = provider(t, async (input, options) => {
     assert.equal(input.model, model);
-    assert.equal(input.config.responseMimeType, "application/json");
+    assert.equal(input.response_format.mime_type, "application/json");
+    assert.equal(input.automatic_continuation, false);
+    assert.equal(input.store, false);
+    assert.equal(options.maxRetries, 0);
     assert.equal(sdkOptions.retryOptions.attempts, 1);
-    return { text: '{"accepted":true}', modelVersion: model };
+    return { status: "completed", output_text: '{"accepted":true}', model };
   });
   assert.deepEqual(await live.ask(request), { accepted: true });
   assert.equal(live.attempts.length, 1);
   assert.equal(live.remaining().day, 19);
+});
+
+test("the real SDK sends one structured POST to the official endpoint through the transport gate", async (t) => {
+  const path = database(t, () => ledger.close());
+  const ledger = openLedger(path, limits, () => 100_000);
+  const send = t.mock.method(globalThis, "fetch", async (request) => {
+    assert.equal(request.url, "https://generativelanguage.googleapis.com/v1beta/interactions");
+    assert.equal(request.method, "POST");
+    assert.equal(request.redirect, "error");
+    assert.equal(request.headers.get("x-goog-api-key"), "synthetic-key");
+    const body = await request.json();
+    assert.equal(body.model, model);
+    assert.equal(body.response_format.mime_type, "application/json");
+    assert.equal(body.store, false);
+    return Response.json({ object: "interaction", id: "synthetic-id", status: "completed", model,
+      steps: [{ type: "model_output", content: [{ type: "text", text: '{"accepted":true}' }] }] });
+  });
+  const live = liveProvider({ key: "synthetic-key", ledger, limits });
+  assert.deepEqual(await live.ask(request), { accepted: true });
+  assert.equal(send.mock.callCount(), 1);
 });
 
 test("counts a bounded 503 retry and keeps credentials outside attempt data", async (t) => {
@@ -111,7 +134,7 @@ test("counts a bounded 503 retry and keeps credentials outside attempt data", as
   const live = provider(t, async () => {
     sent += 1;
     if (sent === 1) throw Object.assign(new Error("synthetic-key"), { status: 503 });
-    return { text: '{"accepted":true}' };
+    return { status: "completed", output_text: '{"accepted":true}' };
   });
   await live.ask(request);
   assert.deepEqual(live.attempts.map(({ status }) => status), ["http_503", "ok"]);
@@ -129,7 +152,7 @@ for (const status of [403, 429]) {
 }
 
 test("budget exhaustion prevents dispatch and JSON/schema rejection consumes one attempt", async (t) => {
-  const live = provider(t, async () => ({ text: '{"arbitrary":"secret-output"}' }));
+  const live = provider(t, async () => ({ status: "completed", output_text: '{"arbitrary":"secret-output"}' }));
   await assert.rejects(live.ask(request), { message: "invalid_output" });
   assert.equal(live.attempts.length, 1);
   const blocked = provider(t, () => assert.fail("dispatched"), { limits: { ...limits, perRun: 0 } });
