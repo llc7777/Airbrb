@@ -94,7 +94,7 @@ describe("ReviewDialog Component", () => {
   });
 
   // Test 7: Submit button disabled without rating
-  it("does not call onSubmit when rating is 0", async () => {
+  it("does not call onSubmit when no rating is selected", async () => {
     const mockOnSubmit = vi.fn();
     render(<ReviewDialog {...defaultProps} onSubmit={mockOnSubmit} />);
 
@@ -159,5 +159,32 @@ describe("ReviewDialog Component", () => {
     });
 
     expect(commentField.value).toBe(multilineText);
+  });
+
+  it("submits the minimum one-star rating and closes the dialog", () => {
+    const onSubmit = vi.fn();
+    const onClose = vi.fn();
+    render(<ReviewDialog {...defaultProps} onSubmit={onSubmit} onClose={onClose} />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "1 Star" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit Review" }));
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith(1, "");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables submission again when the selected rating is cleared", () => {
+    const onSubmit = vi.fn();
+    render(<ReviewDialog {...defaultProps} onSubmit={onSubmit} />);
+
+    const submit = screen.getByRole("button", { name: "Submit Review" });
+    expect(submit).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "5 Stars" }));
+    expect(submit).toBeEnabled();
+    fireEvent.click(screen.getByRole("radio", { name: "Empty" }));
+    expect(submit).toBeDisabled();
+    fireEvent.click(submit);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

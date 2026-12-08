@@ -78,6 +78,28 @@ for (const [action, status] of [["Accept", "accepted"], ["Decline", "declined"]]
       await expect(page.getByText(status, { exact: true })).toBeVisible();
       await expect(page.getByText(`${stay.start} to ${stay.end}`, { exact: true })).toBeVisible();
       await expect(page.getByText(`Total: ${total}`, { exact: true })).toBeVisible();
+
+      const leaveReview = page.getByRole("button", { name: "Leave a Review" });
+      if (status === "accepted") {
+        await test.step("REV-01 submits a review for the accepted booking", async () => {
+          await leaveReview.click();
+          const review = page.getByRole("dialog");
+          const rating = review.getByRole("radio", { name: "5 Stars" });
+          await rating.press("Space");
+          await expect(rating).toBeChecked();
+          const comment = "Quiet cabin and a smooth check-in.";
+          await review.getByLabel(/comment/i).fill(comment);
+          const submission = waitForAPI(page, "PUT", `/listings/${listingId}/review/${bookingId}`);
+          await review.getByRole("button", { name: "Submit Review" }).click();
+          expect((await submission).status()).toBe(200);
+          await expect(page.getByRole("alert")).toContainText("Review submitted successfully!");
+          await expect(page.getByRole("heading", { name: "Reviews (1)" })).toBeVisible();
+          await page.reload();
+          await expect(page.getByText(comment, { exact: true })).toBeVisible();
+        });
+      } else {
+        await expect(leaveReview).toHaveCount(0);
+      }
     } finally {
       await hostContext.close();
     }

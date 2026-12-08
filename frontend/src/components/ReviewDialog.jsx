@@ -16,11 +16,11 @@ import {
  * Dialog for leaving a review for a listing
  */
 const ReviewDialog = ({ open, onClose, onSubmit, listingTitle }) => {
-  const [rating, setRating] = useState(0);
+  const [rating, setRating] = useState(null);
   const [comment, setComment] = useState("");
 
   const handleSubmit = () => {
-    if (rating === 0) {
+    if (rating === null) {
       return;
     }
     onSubmit(rating, comment);
@@ -28,7 +28,7 @@ const ReviewDialog = ({ open, onClose, onSubmit, listingTitle }) => {
   };
 
   const handleClose = () => {
-    setRating(0);
+    setRating(null);
     setComment("");
     onClose();
   };
@@ -64,7 +64,7 @@ const ReviewDialog = ({ open, onClose, onSubmit, listingTitle }) => {
         <Button
           onClick={handleSubmit}
           variant="contained"
-          disabled={rating === 0}
+          disabled={rating === null}
         >
           Submit Review
         </Button>
