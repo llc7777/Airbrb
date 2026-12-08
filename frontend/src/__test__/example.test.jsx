@@ -1,24 +1,26 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import App from "../App";
 
-describe("example test", () => {
-  it("should pass", () => {
-    expect(true).toBe(true);
-  });
-});
-
-describe("app test", () => {
-  it("captures the button and clicks it", async () => {
-    render(<App />);
-    const button = screen.getByText("count is 0");
-    expect(button).toBeInTheDocument();
-    await fireEvent.click(button);  // You will find await useful when you trigger events
-    expect(button).toHaveTextContent("count is 1");
+describe("Airbrb public routes", () => {
+  it("renders the landing route with guest navigation", () => {
+    render(<MemoryRouter><App /></MemoryRouter>);
+    expect(screen.getByRole("heading", { name: "Available Listings" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Logout" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/search by title or city/i)).toBeVisible();
   });
 
-  it("captures the logos and renders them", () => {
-    render(<App />);
-    expect(screen.getByText('Vite + React')).toBeInTheDocument();
+  it("navigates from the landing page to the login form", () => {
+    render(<MemoryRouter><App /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: /login$/i }));
+    expect(screen.getByRole("heading", { name: "Login" })).toBeVisible();
+    expect(screen.getByLabelText(/email address/i)).toBeVisible();
+  });
+
+  it("renders the confirmation field on the direct registration route", () => {
+    render(<MemoryRouter initialEntries={["/register"]}><App /></MemoryRouter>);
+    expect(screen.getByRole("heading", { name: "Register" })).toBeVisible();
+    expect(screen.getByLabelText(/confirm password/i)).toBeVisible();
   });
 });

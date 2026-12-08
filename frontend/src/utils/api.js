@@ -1,7 +1,8 @@
 import axios from "axios";
+import backendConfig from "../../backend.config.json";
 
 // Backend API base URL
-const API_URL = `http://localhost:5005`;
+const API_URL = import.meta.env.VITE_API_URL ?? `http://localhost:${backendConfig.BACKEND_PORT}`;
 
 /**
  * publicApi - Axios instance for public endpoints (no authorization required)
