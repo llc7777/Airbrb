@@ -1,5 +1,5 @@
 import request from 'supertest';
-import server from '../src/server';
+import app from '../src/app';
 import { reset } from '../src/service';
 
 const THUMBNAIL =
@@ -71,7 +71,7 @@ const deleteTry = async (path, status, payload, token) => sendTry('delete', path
 const putTry = async (path, status, payload, token) => sendTry('put', path, status, payload, token);
 
 const sendTry = async (typeFn, path, status = 200, payload = {}, token = null) => {
-  let req = request(server);
+  let req = request(app);
   if (typeFn === 'post') {
     req = req.post(path);
   } else if (typeFn === 'get') {
@@ -108,13 +108,7 @@ const singleBookingId = async () => {
 };
 
 describe('Test the root path', () => {
-  beforeAll(() => {
-    reset();
-  });
-
-  beforeAll(() => {
-    server.close();
-  });
+  beforeAll(() => reset());
 
   /***************************************************************
                        Auth Tests

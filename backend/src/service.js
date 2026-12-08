@@ -1,12 +1,13 @@
 import fs from 'fs';
 import jwt from 'jsonwebtoken';
 import AsyncLock from 'async-lock';
-import { InputError, AccessError } from './error';
+import { InputError, AccessError } from './error.js';
 
 const lock = new AsyncLock();
 
 const JWT_SECRET = 'giraffegiraffebeetroot';
 const DATABASE_FILE = './database.json';
+const useMemoryDatabase = process.env.AIRBRB_MEMORY_DB === '1';
 
 /***************************************************************
                        State Management
@@ -39,30 +40,32 @@ const update = (users, listings, bookings) =>
     });
   });
 
-export const save = () => update(users, listings, bookings);
+export const save = () => useMemoryDatabase ? Promise.resolve() : update(users, listings, bookings);
 export const reset = () => {
-  update({}, {}, {});
   users = {};
   listings = {};
   bookings = {};
+  return save();
 };
 
-try {
-  const data = JSON.parse(fs.readFileSync(DATABASE_FILE));
-  users = data.users;
-  listings = data.listings;
-  bookings = data.bookings;
-} catch {
-  console.log('WARNING: No database found, create a new one');
-  save();
+if (!useMemoryDatabase) {
+  try {
+    const data = JSON.parse(fs.readFileSync(DATABASE_FILE));
+    users = data.users;
+    listings = data.listings;
+    bookings = data.bookings;
+  } catch {
+    console.log('WARNING: No database found, create a new one');
+    save();
+  }
 }
 
 /***************************************************************
                        Helper Functions
 ***************************************************************/
 
-const newListingId = (_) => generateId(Object.keys(listings));
-const newBookingId = (_) => generateId(Object.keys(bookings));
+const newListingId = () => generateId(Object.keys(listings));
+const newBookingId = () => generateId(Object.keys(bookings));
 
 export const resourceLock = (callback) =>
   new Promise((resolve, reject) => {
@@ -111,7 +114,7 @@ export const login = (email, password) =>
   });
 
 export const logout = (email) =>
-  resourceLock((resolve, reject) => {
+  resourceLock((resolve) => {
     users[email].sessionActive = false;
     resolve();
   });
@@ -199,14 +202,14 @@ export const addListing = (title, email, address, price, thumbnail, metadata) =>
   });
 
 export const getListingDetails = (listingId) =>
-  resourceLock((resolve, reject) => {
+  resourceLock((resolve) => {
     resolve({
       ...listings[listingId],
     });
   });
 
 export const getAllListings = () =>
-  resourceLock((resolve, reject) => {
+  resourceLock((resolve) => {
     resolve(
       Object.keys(listings).map((key) => ({
         id: parseInt(key, 10),
@@ -221,7 +224,7 @@ export const getAllListings = () =>
   });
 
 export const updateListing = (listingId, title, address, thumbnail, price, metadata) =>
-  resourceLock((resolve, reject) => {
+  resourceLock((resolve) => {
     if (address) {
       listings[listingId].address = address;
     }
@@ -241,7 +244,7 @@ export const updateListing = (listingId, title, address, thumbnail, price, metad
   });
 
 export const removeListing = (listingId) =>
-  resourceLock((resolve, reject) => {
+  resourceLock((resolve) => {
     delete listings[listingId];
     resolve();
   });
@@ -323,7 +326,7 @@ export const makeNewBooking = (owner, dateRange, totalPrice, listingId) =>
   });
 
 export const getAllBookings = () =>
-  resourceLock((resolve, reject) => {
+  resourceLock((resolve) => {
     resolve(
       Object.keys(bookings).map((key) => ({
         id: parseInt(key, 10),
@@ -337,7 +340,7 @@ export const getAllBookings = () =>
   });
 
 export const removeBooking = (bookingId) =>
-  resourceLock((resolve, reject) => {
+  resourceLock((resolve) => {
     delete bookings[bookingId];
     resolve();
   });
