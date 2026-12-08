@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { credential, liveProvider, model, sdkOptions } from "../provider.js";
+import { openLedger, readLimits } from "../quota.js";
+
+const limits = readLimits({});
+const request = { stage: "design", instructions: "Return JSON", evidence: {}, schema: { type: "object" },
+  validate: (value) => {
+    assert.deepEqual(value, { accepted: true });
+    return value;
+  } };
+
+function database(t, close = () => {}) {
+  const directory = mkdtempSync(join(tmpdir(), "airbrb-quota-"));
+  const path = join(directory, "quota.db");
+  t.after(() => {
+    close();
+    rmSync(path, { force: true });
+    rmdirSync(directory);
+  });
+  return path;
+}
+
+test("enforces maxima and a lower remaining-budget override", () => {
+  assert.deepEqual(readLimits({ QA_REMAINING_REQUESTS: "0" }), { ...limits, perRun: 0 });
+  for (const env of [{ QA_MAX_RPM: "6" }, { QA_MAX_RPD: "21" }, { QA_MAX_CALLS_PER_RUN: "6" }]) {
+    assert.throws(() => readLimits(env), /invalid_/);
+  }
+});
+
+test("blocks the sixth rolling-minute attempt across restarts", (t) => {
+  const path = database(t);
+  let time = 100_000;
+  const ledger = openLedger(path, limits, () => time);
+  for (let i = 0; i < 5; i += 1) ledger.reserve();
+  ledger.close();
+  const reopened = openLedger(path, limits, () => time);
+  time += 59_999;
+  assert.throws(() => reopened.reserve(), /minute_budget_exhausted/);
+  time += 1;
+  reopened.reserve();
+  assert.deepEqual(reopened.remaining(), { minute: 4, day: 14 });
+  reopened.close();
+});
+
+test("enforces rolling 24-hour caps even across provider calendar boundaries", (t) => {
+  let time = 100_000;
+  const ledger = openLedger(database(t), limits, () => time);
+  for (let block = 0; block < 4; block += 1) {
+    for (let i = 0; i < 5; i += 1) ledger.reserve();
+    time += 60_000;
+  }
+  assert.throws(() => ledger.reserve(), /daily_budget_exhausted/);
+  time = 100_000 + 24 * 60 * 60_000;
+  ledger.reserve();
+  assert.equal(ledger.remaining().day, 4);
+  ledger.close();
+});
+
+test("serializes reservations between independent Node processes", async (t) => {
+  const path = database(t);
+  const ledger = openLedger(path, limits, () => 100_000);
+  ledger.close();
+  const source = `import {openLedger} from ${JSON.stringify(new URL("../quota.js", import.meta.url).href)};
+    const ledger = openLedger(process.argv[1], {rpm: 5, rpd: 20}, () => 100000);
+    try { for(let i=0;i<3;i++) ledger.reserve(); } catch { process.exitCode = 2; } finally { ledger.close(); }`;
+  const codes = await Promise.all(Array.from({ length: 3 }, () => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", source, path], { stdio: "ignore" });
+    child.on("error", reject);
+    child.on("close", resolve);
+  })));
+  assert.ok(codes.every((code) => code === 0 || code === 2));
+  const read = openLedger(path, limits, () => 100_000);
+  assert.equal(read.remaining().minute, 0);
+  read.close();
+});
+
+test("reads credentials from the injected environment or local file", (t) => {
+  const path = database(t);
+  assert.throws(() => credential({}, path), /missing_gemini_key/);
+  writeFileSync(path, "GEMINI_API_KEY=synthetic-key\n");
+  assert.equal(credential({}, path), "synthetic-key");
+  assert.equal(credential({ GOOGLE_API_KEY: "synthetic-override" }, path), "synthetic-override");
+});
+
+function provider(t, generateContent, overrides = {}) {
+  const path = database(t, () => ledger.close());
+  const ledger = openLedger(path, limits, () => 100_000);
+  return liveProvider({ key: "synthetic-key", limits, ledger, sdk: { models: { generateContent } },
+    sleep: async () => {}, ...overrides });
+}
+
+test("validates structured responses using the exact model and one SDK attempt", async (t) => {
+  const live = provider(t, async (input) => {
+    assert.equal(input.model, model);
+    assert.equal(input.config.responseMimeType, "application/json");
+    assert.equal(sdkOptions.retryOptions.attempts, 1);
+    return { text: '{"accepted":true}', modelVersion: model };
+  });
+  assert.deepEqual(await live.ask(request), { accepted: true });
+  assert.equal(live.attempts.length, 1);
+  assert.equal(live.remaining().day, 19);
+});
+
+test("counts a bounded 503 retry and keeps credentials outside attempt data", async (t) => {
+  let sent = 0;
+  const live = provider(t, async () => {
+    sent += 1;
+    if (sent === 1) throw Object.assign(new Error("synthetic-key"), { status: 503 });
+    return { text: '{"accepted":true}' };
+  });
+  await live.ask(request);
+  assert.deepEqual(live.attempts.map(({ status }) => status), ["http_503", "ok"]);
+  assert.equal(live.remaining().day, 18);
+  assert.doesNotMatch(JSON.stringify(live.attempts), /synthetic-key/);
+});
+
+for (const status of [403, 429]) {
+  test(`stops on HTTP ${status} without leaking the provider message`, async (t) => {
+    const live = provider(t, async () => { throw Object.assign(new Error("synthetic-key"), { status }); });
+    await assert.rejects(live.ask(request), { message: `http_${status}` });
+    assert.equal(live.attempts.length, 1);
+    if (status === 429) await assert.rejects(live.ask(request), /provider_cooldown/);
+  });
+}
+
+test("budget exhaustion prevents dispatch and JSON/schema rejection consumes one attempt", async (t) => {
+  const live = provider(t, async () => ({ text: '{"arbitrary":"secret-output"}' }));
+  await assert.rejects(live.ask(request), { message: "invalid_output" });
+  assert.equal(live.attempts.length, 1);
+  const blocked = provider(t, () => assert.fail("dispatched"), { limits: { ...limits, perRun: 0 } });
+  await assert.rejects(blocked.ask(request), /run_budget_exhausted/);
+  assert.equal(blocked.attempts.length, 0);
+});

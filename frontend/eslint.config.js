@@ -5,7 +5,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 
 export default [
-  { ignores: ["dist", "src/__test__", "**/*config.js", "playwright-report", "test-results"] },
+  { ignores: ["dist", "src/__test__", "**/*config.js", "playwright-report", "test-results", ".qa-agent"] },
   {
     files: ["**/*.{js,jsx,ts,tsx}"],
     languageOptions: {
@@ -51,7 +51,7 @@ export default [
     },
   },
   {
-    files: ["scripts/**/*.js", "e2e/**/*.js"],
+    files: ["scripts/**/*.js", "e2e/**/*.js", "qa-agent/**/*.js"],
     languageOptions: { globals: globals.node },
   },
 ];
