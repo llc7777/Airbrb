@@ -1,6 +1,6 @@
 # Airbrb
 
-Airbrb is a React accommodation-booking app built for UNSW COMP6080 Assessment 4.
+Airbrb is a React accommodation-booking app with AI-powered QA Agent.
 
 ## AI-Powered QA Agent
 
