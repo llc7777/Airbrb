@@ -1,10 +1,31 @@
 # QA agent verification results
 
-Verified on **9 December 2026 (KST)** on Windows 11 with Node.js `24.20.0`, npm `11.19.0`, Playwright `1.65.2`, and Chromium `159.0.8154.6`. Run identifiers and report timestamps use UTC. [Full workflow evidence](README.md)
+Verified locally on **10 December 2026 (KST)** on Windows 11 with Node.js `24.20.0` and Playwright `1.65.2`. Run identifiers and report timestamps use UTC. [Six-stage walkthrough](README.md)
+
+## Completed live Claude Opus 5.5 demo
+
+Run `live-20261209T155954-2e6688ca` completed all six stages with exit `0` in **34.900 seconds** before screenshot export. Anthropic's Messages API returned valid structured output on all **4/4** calls with model ID `claude-opus-5-5`. Playwright ran against local Airbrb and used its Express API for the healthy and repaired login paths. [Sanitized run JSON](evidence/claude-opus-run.json) · [Final report screenshot](../images/qa-agent/claude-opus/06-final-report.png)
+
+| Demo case | Initial execution | Revalidation |
+| --- | --- | --- |
+| `QA-LOGIN-01` | Failed. The original Login locator found zero matches and sent no login request. | Passed after `Login` changed to `Sign in` in the disposable test plan. HTTP 200, navigation, and the signed-in control passed. |
+| `QA-LOGIN-02` | Failed. The original control submitted once and received an injected HTTP 503. | Still failed with HTTP 503 and the signed-out UI. Healing was blocked. |
+| `QA-LOGIN-CONTROL` | Passed against the local Express API. | Passed again. |
+
+The repair preserved the SHA-256 digest of the protected plan. The demo improved from **0/2 to 1/2** passing cases and preserved **1/1** simulated product failures. An additional **16/16** checks passed across three existing Playwright cases and 13 Vitest cases. The two browser demo subprocesses each exited `1` because of the recorded simulated failures. The agent recorded completion only after its local checks and Opus's assessment agreed. [Applied diff](evidence/claude-opus-locator.diff) · [Revalidation screenshot](../images/qa-agent/claude-opus/05-revalidation.png)
+
+| Messages API call | Result | Latency |
+| --- | --- | --- |
+| Test design | Validated two cases | 4,215 ms |
+| Failure analysis | Correctly classified both controlled failures | 2,948 ms |
+| Auto-healing | Proposed the approved exact-name change | 3,371 ms |
+| Revalidation | Agreed with the local rerun result | 2,913 ms |
+
+The shared local ledger recorded one rolling-minute slot, zero rolling-day slots, and one current-run slot remaining when the run ended. Six report views and three app screenshots were captured in Chromium at 1440×900. Form screenshots use synthetic test accounts. [Reproduction and limits](REPRODUCTION.md) · [Live screenshot gallery](README.md)
 
 ## Completed offline demo
 
-Run `mock-20261208T155842-047b4980` used the deterministic mock for all four model stages and made zero Gemini requests. The browser stages ran on the real local Airbrb app and Express API. Only the simulated login 503 response was intercepted. The workflow took **20.584 seconds** before screenshot export. [Sanitized run JSON](evidence/run.json) · [Applied diff](evidence/locator.diff)
+Run `mock-20261208T155842-047b4980` used the deterministic mock for all four model stages and made zero model API requests. The browser stages ran on the real local Airbrb app and Express API. Only the simulated login 503 response was intercepted. The workflow took **20.584 seconds** before screenshot export. [Sanitized run JSON](evidence/run.json) · [Applied diff](evidence/locator.diff)
 
 | Case | Initial run | Revalidation | Result |
 | --- | --- | --- | --- |
@@ -14,11 +35,11 @@ Run `mock-20261208T155842-047b4980` used the deterministic mock for all four mod
 
 The orchestrator returned `0` for the completed experiment. The initial and revalidation Playwright subprocesses both returned `1` and recorded the deliberate failures. The protected plan digest before and after repair was `9dff3ed18248c75bf3c085d2fe53539cc15827d3ccbf4b6d6b510dce2cf6def0`. All **16/16** related tests passed, including three existing Playwright cases and 13 review dialog cases. [Run data](evidence/run.json)
 
-The portfolio contains six report views and three actual Airbrb screens from the offline run. The last live attempt has a separate report screenshot. All ten captures are 1440×900 and copied directly from Chromium output. The Airbrb form captures use synthetic accounts. [Gallery](README.md) · [Live API status screenshot](../images/qa-agent/10-live-api-status.png)
+The offline run's original 1440×900 captures are retained as evidence of the local workflow. [Offline report screenshot](../images/qa-agent/06-final-report.png)
 
-## Live Gemini 4 Hydrogen attempts
+## Earlier Gemini 4 Hydrogen attempts
 
-The agent dispatched four requests to the official Gemini Developer API across three explicit live runs. All stopped in Test Design with exit `1`. The first run used `generateContent`. Subsequent runs used the official Gen AI SDK Interactions endpoint for the same `gemini-4-hydrogen` model. [Google structured-output example](https://aistudio.google.com/docs/structured-output)
+These three archived runs dispatched four requests to the Gemini Developer API. Each stopped in Test Design with exit `1`. The first run used `generateContent`. The two later runs used the Gen AI SDK Interactions endpoint for `gemini-4-hydrogen`. [Archived Gemini status screenshot](../images/qa-agent/10-live-api-status.png)
 
 | Run | Endpoint | Attempts and observed outcome | Evidence |
 | --- | --- | --- | --- |
@@ -26,22 +47,22 @@ The agent dispatched four requests to the official Gemini Developer API across t
 | `live-20261208T155712-92b4cad5` | Interactions | 1 transport failure at the 25-second deadline, 25,015 ms | [Saved run](evidence/live-interactions-timeout.json) |
 | `live-20261208T155942-a110fa1f` | Interactions | 1 × HTTP 503 at 3,897 ms with the final timeout configuration | [Saved run](evidence/live-interactions-503.json) |
 
-Successful live model responses and live browser scenarios were both **0**. The ledger recorded at most **2** attempts in any rolling minute and **4 of 20** attempts in its rolling day. The last report recorded **4** rolling-minute slots, **16** rolling-day slots, and **4** current-run slots remaining. This measures local accounting and leaves other project callers unobserved. The six-stage gallery uses the completed offline run. [Reproduction and limits](REPRODUCTION.md)
+On a later Hydrogen run, test design succeeded after a 30-second retry and Chromium executed the scenarios. Both failure analysis attempts returned HTTP 503, so that run stopped before healing.
 
 ## Regression and reproducibility checks
 
 | Command | Result |
 | --- | --- |
-| `npm ci --no-audit --no-fund` in `frontend` | Exit 0 with the updated lockfile. |
+| `npm ci --no-audit --no-fund` in `frontend` | Previously verified with the same lockfile. |
 | `npm run lint` in `frontend` and `backend` | Exit 0 for each package. |
 | `npm run build` in `frontend` | Exit 0. The existing large-chunk warning appeared. |
 | `npm test -- --run` in `frontend` | 32 passed, 0 failed, 0 skipped. |
 | `npm test -- --runInBand` in `backend` | 79 passed, 0 failed, 0 skipped. |
 | `npm run test:e2e` in `frontend` | 11 passed, 0 failed, 0 skipped. |
-| `npm run qa:agent:test` | 22 passed, 0 failed, 0 skipped. This includes SDK request shape verified with a stubbed transport. |
-| `npm run qa:agent:demo -- --scenario login --no-screenshots` | Exit 0. Independent CI-style mock run `mock-20261208T155904-12e4177b` kept the simulated defect failing. |
-| `npm run qa:agent:report -- mock-20261208T155842-047b4980` | Exit 0. The regenerated HTML matched the previous report byte for byte. |
-| `npm run qa:agent:approve -- mock-20261208T155842-047b4980 --approve-reviewed` | Exit 0. Saved a verified copy inside the ignored run directory. |
-| `actionlint .github/workflows/qa.yml` | Exit 0. Hosted CI remains unverified. |
+| `npm run qa:agent:test` | 30 passed, 0 failed, 0 skipped. Claude and Gemini transport tests use stubbed network responses. |
+| `npm run qa:agent:demo -- --scenario login --no-screenshots` | Exit 0. Run `mock-20261209T155413-43874155` completed offline and kept the simulated defect failing. |
+| `npm run qa:agent:report -- mock-20261209T155413-43874155` | Exit 0. The regenerated HTML matched byte for byte. |
+| `npm run qa:agent:approve -- mock-20261209T155413-43874155 --approve-reviewed` | Exit 0. Saved a verified copy inside the ignored run directory. |
+| `actionlint .github/workflows/qa.yml` | Previously verified. Hosted CI for the Claude change remains unverified. |
 
-The baseline already passed the 122 original cases before the agent changes. The existing app source and Playwright specs were preserved. The experiment covers a deliberately small, local Chromium login flow. General test discovery, arbitrary selector repair, production defect detection, and live Gemini classification accuracy remain outside the verified scope. [Existing QA matrix](../../TESTING.md)
+The baseline already passed the 122 original cases before the agent changes. The experiment covers two controlled login scenarios and a clean control in local Chromium. General test discovery, arbitrary selector repair, and production defect detection remain outside the verified scope. [Existing QA matrix](../../TESTING.md)

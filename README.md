@@ -4,7 +4,7 @@ Airbrb is a React accommodation-booking app built for UNSW COMP6080 Assessment 4
 
 ## AI-Powered QA Agent
 
-The agent uses Playwright and a quota-limited **Gemini 4 Hydrogen** provider to build test plans from a reviewed contract, classify failures against browser evidence, and repair a confirmed locator change in a disposable plan. The rerun preserves the original assertions and keeps a simulated product regression visible for human review. The full workflow was verified with the offline provider and real Chromium. Live Gemini calls failed at test design. [Run results](docs/qa-agent/RESULTS.md)
+The agent uses **Claude Opus 5.5** and **Playwright** to turn a reviewed login contract into executable scenarios, classify failures against browser evidence, and repair a confirmed locator change in a disposable test plan. A live run completed all six stages and verified the repair with the original assertions. The simulated login regression was flagged for human review and still failed on rerun. [Run results](docs/qa-agent/RESULTS.md)
 
 ```mermaid
 flowchart LR
@@ -13,20 +13,18 @@ flowchart LR
   C --> H[Block defect for human review] --> E
 ```
 
-The agent designs and runs the cases, analyzes the failures, applies a locator repair where supported, reruns the assertions, and reports the outcome. The simulated defect remains a failed case.
+![Live Claude Opus 5.5 QA report showing one verified locator repair, one retained simulated regression, and 16 passing checks](docs/images/qa-agent/claude-opus/06-final-report.png)
 
-![Actual offline QA agent report showing a verified locator repair and a simulated regression kept failing](docs/images/qa-agent/06-final-report.png)
+*Claude Opus 5.5 with Chromium and the local Airbrb backend. Run `live-20261209T155954-2e6688ca`.*
 
-*Offline provider with real Playwright execution against local Airbrb. Run `mock-20261208T155842-047b4980`.*
-
-| Measured in the controlled demo | Result |
+| Measured in the live login demo | Result |
 | --- | --- |
 | Demo case passes | 0/2 initially, 1/2 after revalidation |
 | Locator changes repaired | 1/1, with an identical protected plan hash |
 | Simulated defects still failing | 1/1 |
 | Related regression tests | 16/16 passed |
-| Runtime before screenshot export | 20.584 seconds |
-| Gemini calls | 0 offline. Four live attempts returned three HTTP 503 responses and one transport timeout. |
+| Runtime before screenshot export | 34.900 seconds |
+| Claude API calls | 4/4 successful, with no retries |
 
 With Node.js `24.20.0`, install both packages and run the agent from `frontend`.
 
@@ -38,9 +36,9 @@ npx playwright install chromium
 npm run qa:agent:demo -- --scenario login
 ```
 
-`npm run qa:agent:live -- --scenario login` uses `GEMINI_API_KEY` from the environment or the ignored root `.env`. The agent starts both local servers and prints the report path under `frontend/.qa-agent/runs/`. Regenerate a saved report offline with `npm run qa:agent:report -- RUN_ID`.
+`npm run qa:agent:live -- --scenario login` uses `CLAUDE_API_KEY` from the environment or the ignored root `.env`. The agent starts both local servers and prints the report path under `frontend/.qa-agent/runs/`. Regenerate a saved report offline with `npm run qa:agent:report -- RUN_ID`.
 
-[Six-stage walkthrough and gallery](docs/qa-agent/README.md) · [Test design](docs/qa-agent/TEST_DESIGN.md) · [Healing policy](docs/qa-agent/HEALING_POLICY.md) · [Reproduction](docs/qa-agent/REPRODUCTION.md) · [Sanitized run JSON](docs/qa-agent/evidence/run.json)
+[Six-stage walkthrough and gallery](docs/qa-agent/README.md) · [Test design](docs/qa-agent/TEST_DESIGN.md) · [Healing policy](docs/qa-agent/HEALING_POLICY.md) · [Reproduction](docs/qa-agent/REPRODUCTION.md) · [Sanitized live run JSON](docs/qa-agent/evidence/claude-opus-run.json)
 
 ## Airbrb application
 

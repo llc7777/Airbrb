@@ -1,0 +1,403 @@
+{
+  "version": 1,
+  "id": "live-20261209T155954-2e6688ca",
+  "mode": "live",
+  "model": "claude-opus-5-5",
+  "started": "2026-12-09T15:59:54.083Z",
+  "scope": "Controlled Chromium login demo with test-only faults",
+  "stages": [
+    {
+      "stage": "Test Design",
+      "state": "done",
+      "ms": 4221
+    },
+    {
+      "stage": "Automated Execution",
+      "state": "done",
+      "ms": 8340
+    },
+    {
+      "stage": "Failure Analysis",
+      "state": "done",
+      "ms": 2951
+    },
+    {
+      "stage": "Auto-healing",
+      "state": "done",
+      "ms": 3377
+    },
+    {
+      "stage": "Revalidation",
+      "state": "done",
+      "ms": 16010
+    },
+    {
+      "stage": "Reporting",
+      "state": "done",
+      "ms": 0
+    }
+  ],
+  "plan": {
+    "cases": [
+      {
+        "id": "QA-LOGIN-01",
+        "requirement": "AUTH-01",
+        "risk": "high",
+        "fixture": "synthetic_registered_user",
+        "precondition": "signed_out",
+        "steps": [
+          "openLogin",
+          "fillSyntheticAccount",
+          "clickFormSubmit",
+          "verifyLoginOutcome"
+        ],
+        "assertions": [
+          "loginHttp200",
+          "homePath",
+          "hostingVisible"
+        ],
+        "evidence": [
+          "screenshot",
+          "formSemantics",
+          "loginHttpStatus"
+        ],
+        "locator": {
+          "scope": "login form",
+          "role": "button",
+          "name": "Login",
+          "exact": true
+        }
+      },
+      {
+        "id": "QA-LOGIN-02",
+        "requirement": "AUTH-01",
+        "risk": "high",
+        "fixture": "synthetic_registered_user",
+        "precondition": "signed_out",
+        "steps": [
+          "openLogin",
+          "fillSyntheticAccount",
+          "clickFormSubmit",
+          "verifyLoginOutcome"
+        ],
+        "assertions": [
+          "loginHttp200",
+          "homePath",
+          "hostingVisible"
+        ],
+        "evidence": [
+          "screenshot",
+          "formSemantics",
+          "loginHttpStatus"
+        ],
+        "locator": {
+          "scope": "login form",
+          "role": "button",
+          "name": "Login",
+          "exact": true
+        }
+      }
+    ]
+  },
+  "initial": {
+    "exit": 1,
+    "results": {
+      "QA-LOGIN-01": {
+        "id": "QA-LOGIN-01",
+        "form": {
+          "sameSubmit": true,
+          "old": 0,
+          "replacement": 1,
+          "submitCount": 1,
+          "matched": 0
+        },
+        "status": null,
+        "home": false,
+        "hosting": false,
+        "failure": "locator",
+        "consoleErrors": 0,
+        "loginRequests": 0,
+        "ms": 1219,
+        "screenshot": "initial/QA-LOGIN-01.png",
+        "outcome": "failed",
+        "retries": 0,
+        "durationMs": 1380
+      },
+      "QA-LOGIN-02": {
+        "id": "QA-LOGIN-02",
+        "form": {
+          "old": 1,
+          "replacement": 0,
+          "submitCount": 1,
+          "matched": 1
+        },
+        "status": 503,
+        "home": false,
+        "hosting": false,
+        "failure": "assertion",
+        "consoleErrors": 1,
+        "loginRequests": 1,
+        "ms": 2250,
+        "screenshot": "initial/QA-LOGIN-02.png",
+        "outcome": "failed",
+        "retries": 0,
+        "durationMs": 2409
+      },
+      "QA-LOGIN-CONTROL": {
+        "id": "QA-LOGIN-CONTROL",
+        "form": {
+          "old": 1,
+          "replacement": 0,
+          "submitCount": 1,
+          "matched": 1
+        },
+        "status": 200,
+        "home": true,
+        "hosting": true,
+        "failure": null,
+        "consoleErrors": 0,
+        "loginRequests": 1,
+        "ms": 452,
+        "screenshot": "initial/QA-LOGIN-CONTROL.png",
+        "outcome": "passed",
+        "retries": 0,
+        "durationMs": 604
+      }
+    }
+  },
+  "localClasses": {
+    "QA-LOGIN-01": "locator_drift",
+    "QA-LOGIN-02": "product_defect"
+  },
+  "analysis": {
+    "findings": [
+      {
+        "id": "QA-LOGIN-01",
+        "classification": "locator_drift",
+        "confidence": 0.9,
+        "evidence": "initial:QA-LOGIN-01",
+        "alternative": "product_defect"
+      },
+      {
+        "id": "QA-LOGIN-02",
+        "classification": "product_defect",
+        "confidence": 0.85,
+        "evidence": "initial:QA-LOGIN-02",
+        "alternative": "environment_failure"
+      }
+    ]
+  },
+  "decisions": {
+    "QA-LOGIN-01": "locator-only repair applied to disposable plan",
+    "QA-LOGIN-02": "blocked"
+  },
+  "repair": {
+    "plan": {
+      "cases": [
+        {
+          "id": "QA-LOGIN-01",
+          "requirement": "AUTH-01",
+          "risk": "high",
+          "fixture": "synthetic_registered_user",
+          "precondition": "signed_out",
+          "steps": [
+            "openLogin",
+            "fillSyntheticAccount",
+            "clickFormSubmit",
+            "verifyLoginOutcome"
+          ],
+          "assertions": [
+            "loginHttp200",
+            "homePath",
+            "hostingVisible"
+          ],
+          "evidence": [
+            "screenshot",
+            "formSemantics",
+            "loginHttpStatus"
+          ],
+          "locator": {
+            "scope": "login form",
+            "role": "button",
+            "name": "Sign in",
+            "exact": true
+          }
+        },
+        {
+          "id": "QA-LOGIN-02",
+          "requirement": "AUTH-01",
+          "risk": "high",
+          "fixture": "synthetic_registered_user",
+          "precondition": "signed_out",
+          "steps": [
+            "openLogin",
+            "fillSyntheticAccount",
+            "clickFormSubmit",
+            "verifyLoginOutcome"
+          ],
+          "assertions": [
+            "loginHttp200",
+            "homePath",
+            "hostingVisible"
+          ],
+          "evidence": [
+            "screenshot",
+            "formSemantics",
+            "loginHttpStatus"
+          ],
+          "locator": {
+            "scope": "login form",
+            "role": "button",
+            "name": "Login",
+            "exact": true
+          }
+        }
+      ]
+    },
+    "check": {
+      "before": "9dff3ed18248c75bf3c085d2fe53539cc15827d3ccbf4b6d6b510dce2cf6def0",
+      "after": "9dff3ed18248c75bf3c085d2fe53539cc15827d3ccbf4b6d6b510dce2cf6def0",
+      "unchanged": true
+    },
+    "diff": "--- original-plan.json\n+++ healed-plan.json\n@@ QA-LOGIN-01 / clickFormSubmit @@\n- getByRole(\"button\", {name: \"Login\", exact: true})\n+ getByRole(\"button\", {name: \"Sign in\", exact: true})"
+  },
+  "rerun": {
+    "exit": 1,
+    "results": {
+      "QA-LOGIN-01": {
+        "id": "QA-LOGIN-01",
+        "form": {
+          "sameSubmit": true,
+          "old": 0,
+          "replacement": 1,
+          "submitCount": 1,
+          "matched": 1
+        },
+        "status": 200,
+        "home": true,
+        "hosting": true,
+        "failure": null,
+        "consoleErrors": 0,
+        "loginRequests": 1,
+        "ms": 459,
+        "screenshot": "revalidation/QA-LOGIN-01.png",
+        "outcome": "passed",
+        "retries": 0,
+        "durationMs": 606
+      },
+      "QA-LOGIN-02": {
+        "id": "QA-LOGIN-02",
+        "form": {
+          "old": 1,
+          "replacement": 0,
+          "submitCount": 1,
+          "matched": 1
+        },
+        "status": 503,
+        "home": false,
+        "hosting": false,
+        "failure": "assertion",
+        "consoleErrors": 1,
+        "loginRequests": 1,
+        "ms": 2206,
+        "screenshot": "revalidation/QA-LOGIN-02.png",
+        "outcome": "failed",
+        "retries": 0,
+        "durationMs": 2342
+      },
+      "QA-LOGIN-CONTROL": {
+        "id": "QA-LOGIN-CONTROL",
+        "form": {
+          "old": 1,
+          "replacement": 0,
+          "submitCount": 1,
+          "matched": 1
+        },
+        "status": 200,
+        "home": true,
+        "hosting": true,
+        "failure": null,
+        "consoleErrors": 0,
+        "loginRequests": 1,
+        "ms": 436,
+        "screenshot": "revalidation/QA-LOGIN-CONTROL.png",
+        "outcome": "passed",
+        "retries": 0,
+        "durationMs": 593
+      }
+    }
+  },
+  "related": [
+    {
+      "suite": "Playwright · AUTH-01, AUTH-02, ERR-01",
+      "expected": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "exit": 0
+    },
+    {
+      "suite": "Vitest · ReviewDialog",
+      "expected": 13,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "exit": 0
+    }
+  ],
+  "verdict": {
+    "verified": true,
+    "stillFailing": true,
+    "controlsPass": true,
+    "complete": true
+  },
+  "assessment": {
+    "repair": "verified",
+    "defect": "still_failing",
+    "scope": "controlled_chromium_demo",
+    "repairEvidence": "revalidation:QA-LOGIN-01",
+    "defectEvidence": "revalidation:QA-LOGIN-02"
+  },
+  "assessmentAgrees": true,
+  "status": "Completed with expected simulated failure",
+  "apiAttempts": [
+    {
+      "stage": "design",
+      "api": "messages",
+      "status": "ok",
+      "dispatched": true,
+      "ms": 4215,
+      "modelVersion": "claude-opus-5-5"
+    },
+    {
+      "stage": "analysis",
+      "api": "messages",
+      "status": "ok",
+      "dispatched": true,
+      "ms": 2948,
+      "modelVersion": "claude-opus-5-5"
+    },
+    {
+      "stage": "healing",
+      "api": "messages",
+      "status": "ok",
+      "dispatched": true,
+      "ms": 3371,
+      "modelVersion": "claude-opus-5-5"
+    },
+    {
+      "stage": "revalidation",
+      "api": "messages",
+      "status": "ok",
+      "dispatched": true,
+      "ms": 2913,
+      "modelVersion": "claude-opus-5-5"
+    }
+  ],
+  "remaining": {
+    "minute": 1,
+    "day": 0,
+    "run": 1
+  },
+  "elapsedMs": 34900
+}

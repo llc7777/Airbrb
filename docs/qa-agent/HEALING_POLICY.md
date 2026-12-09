@@ -4,7 +4,7 @@ Model output is a constrained JSON proposal. Playwright checks the original cont
 
 | Failure class | Evidence required | Action |
 | --- | --- | --- |
-| `locator_drift` | Original accessible name matches zero controls, candidate matches exactly one, the same form owns the single submit element, no login POST was sent, and the clean control passed. | Consider one exact-name proposal if Gemini and local classification agree. |
+| `locator_drift` | Original accessible name matches zero controls, candidate matches exactly one, the same form owns the single submit element, no login POST was sent, and the clean control passed. | Consider one exact-name proposal when the provider and local classification agree. |
 | `product_defect` | The unique original control sends a request, the controlled response is HTTP 503, and the authenticated state fails against the passing clean control. | Keep the original plan and flag for human review. |
 | `environment_failure` | The healthy control or browser execution fails before usable evidence. | Stop repair. Investigate the test environment. |
 | `flaky_or_inconclusive` | A response times out without the expected contract evidence. | Retain the failure for investigation. |
