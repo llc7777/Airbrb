@@ -71,11 +71,15 @@ async function main([command, ...args]) {
   try {
     let provider = mockProvider();
     if (mode === "live") {
-      if (process.env.GEMINI_MODEL && process.env.GEMINI_MODEL !== model) throw new AgentError("unsupported_gemini_model");
-      const key = credential(process.env, keyFile);
+      const selected = process.env.QA_PROVIDER ?? "claude";
+      if (selected !== "claude" && selected !== "gemini") throw new AgentError("unsupported_provider");
+      if (selected === "gemini" && process.env.GEMINI_MODEL && process.env.GEMINI_MODEL !== model) {
+        throw new AgentError("unsupported_gemini_model");
+      }
+      const key = credential(process.env, keyFile, selected);
       const limits = readLimits(process.env);
       ledger = openLedger(join(home, "ledger.db"), limits);
-      provider = liveProvider({ key, ledger, limits });
+      provider = liveProvider({ key, ledger, limits, provider: selected });
     }
     console.log(`Run ${id}`);
     const { exit, record } = await lifecycle({ mode, id, root, provider, persist: writeReport,

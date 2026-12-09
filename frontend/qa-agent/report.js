@@ -87,7 +87,7 @@ export function render(report, selected) {
     `<p>First run · browser process exit ${escape(report.initial?.exit)} · one fresh context per case · zero retries.</p>
     ${results(report.initial)}<p class="muted">The original Login selector runs under a simulated label change.
     A separate test-only interception makes valid credentials receive HTTP 503. The control uses the real API.</p>`,
-    `<p>Gemini or mock classifications are checked against the local evidence before any repair.</p>
+    `<p>Provider classifications are checked against the local evidence before any repair.</p>
     ${table(["Evidence", "Provider class", "Local class", "Confidence", "Considered alternative"], analysis)}
     <p><strong>${drift}</strong> · Exact Login matches ${escape(initial[drift]?.form?.old)}.
     Exact Sign in matches ${escape(initial[drift]?.form?.replacement)}.
@@ -108,7 +108,7 @@ export function render(report, selected) {
     <p>Initial demo cases ${resultCount(m.initial, m.initialCount)}. Revalidation ${resultCount(m.rerun, m.rerunCount)}.
     Clean control ${escape(initial[control]?.outcome)} initially and ${escape(report.rerun?.results?.[control]?.outcome)} on rerun.
     Model review ${report.assessmentAgrees ? "agreed with the rerun" : "unverified"}.</p>
-    <h3>Model attempts · ${m.attempts}</h3>${attempts.length ? table(["Stage", "Result", "Latency (ms)"], attempts) : "<p>Offline run. No Gemini API calls.</p>"}
+    <h3>Model attempts · ${m.attempts}</h3>${attempts.length ? table(["Stage", "Result", "Latency (ms)"], attempts) : "<p>No model API calls recorded.</p>"}
     <p class="small muted">${report.remaining ? `Local ledger remaining · run ${escape(report.remaining.run)} · rolling minute ${escape(report.remaining.minute)} · rolling day ${escape(report.remaining.day)}. Other project callers are outside this ledger.` : "The mock does not touch the request ledger."}</p>
     ${report.blocker ? `<p class="fail">Blocker · ${escape(report.blocker)}</p>` : ""}
     <p class="small"><strong>Disposition</strong> · ${report.verdict?.stillFailing ? "Preserve the simulated login defect and route it for human review." : "Review the incomplete evidence before accepting any result."}</p>`,
@@ -119,7 +119,7 @@ export function render(report, selected) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'">
   <title>Airbrb QA Agent report</title><style>${styles}</style><body><main><header>
-  <div class="top"><strong>Airbrb QA Agent</strong><span class="mode">${escape(report.mode === "live" ? "Live Gemini" : "Offline mock")} · ${escape(report.model)}</span></div>
+  <div class="top"><strong>Airbrb QA Agent</strong><span class="mode">${escape(report.mode === "live" ? "Live API" : "Offline mock")} · ${escape(report.model)}</span></div>
   <h1>${selected ? escape(stages[sections.indexOf(selected)]) : "Login regression report"}</h1>
   <p class="muted">${escape(report.id)} · ${escape(report.started)} · ${escape(report.scope)}</p>
   ${selected ? "" : `<nav aria-label="Workflow stages">${sections.map((id, index) => `<a href="#${id}">${stages[index]}</a>`).join("")}</nav>`}

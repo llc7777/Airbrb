@@ -4,7 +4,9 @@ import { mkdtempSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { credential, liveProvider, model, sdkOptions } from "../provider.js";
+import { claudeModel, credential, liveProvider, model, sdkOptions } from "../provider.js";
+import { mockProvider } from "../mock.js";
+import { schemas, validateAnalysis } from "../policy.js";
 import { openLedger, readLimits } from "../quota.js";
 
 const limits = readLimits({});
@@ -87,12 +89,101 @@ test("reads credentials from the injected environment or local file", (t) => {
   assert.equal(credential({ GOOGLE_API_KEY: "synthetic-override" }, path), "synthetic-override");
 });
 
+test("Claude credentials come only from the Claude key", (t) => {
+  const path = database(t);
+  writeFileSync(path, "GEMINI_API_KEY=synthetic-google\n");
+  assert.throws(() => credential({ GOOGLE_API_KEY: "synthetic-google" }, path, "claude"), /missing_claude_key/);
+  writeFileSync(path, "CLAUDE_API_KEY=synthetic-claude\n");
+  assert.equal(credential({}, path, "claude"), "synthetic-claude");
+  assert.equal(credential({ CLAUDE_API_KEY: " synthetic-override " }, path, "claude"), "synthetic-override");
+});
+
 function provider(t, create, overrides = {}) {
   const path = database(t, () => ledger.close());
   const ledger = openLedger(path, limits, () => 100_000);
   return liveProvider({ key: "synthetic-key", limits, ledger, sdk: { interactions: { create } },
     sleep: async () => {}, ...overrides });
 }
+
+function claudeResponse(result, overrides = {}) {
+  return Response.json({
+    model: claudeModel,
+    stop_reason: "end_turn",
+    content: [{ type: "thinking", thinking: "opaque-model-thought" }, { type: "text", text: JSON.stringify(result) }],
+    ...overrides,
+  });
+}
+
+test("sends Claude Opus a structured Messages request and validates against the original policy", async (t) => {
+  const live = provider(t, () => assert.fail("Gemini dispatched"), { provider: "claude" });
+  const analysis = await mockProvider().ask({ stage: "analysis", validate: validateAnalysis });
+  const send = t.mock.method(globalThis, "fetch", async (outgoing) => {
+    assert.equal(outgoing.url, "https://api.anthropic.com/v1/messages");
+    assert.equal(outgoing.method, "POST");
+    assert.equal(outgoing.redirect, "error");
+    assert.equal(outgoing.headers.get("x-api-key"), "synthetic-key");
+    assert.equal(outgoing.headers.get("anthropic-version"), "2023-06-01");
+    assert.equal(outgoing.headers.get("x-goog-api-key"), null);
+    const body = await outgoing.json();
+    assert.equal(body.model, "claude-opus-5-5");
+    assert.equal(body.output_config.format.type, "json_schema");
+    assert.deepEqual(body.messages, [{ role: "user", content: '{"instructions":"Return JSON","evidence":{}}' }]);
+    const { findings } = body.output_config.format.schema.properties;
+    assert.equal(findings.minItems, undefined);
+    assert.equal(findings.maxItems, undefined);
+    assert.equal(findings.description, "Return exactly 2 items.");
+    assert.equal(findings.items.additionalProperties, false);
+    assert.equal(findings.items.properties.confidence.maximum, undefined);
+    assert.equal(findings.items.properties.confidence.description, "Use a number between 0 and 1, inclusive.");
+    return claudeResponse(analysis);
+  });
+  const analysisRequest = { ...request, stage: "analysis", schema: schemas.analysis, validate: validateAnalysis };
+  assert.deepEqual(await live.ask(analysisRequest), analysis);
+  assert.equal(send.mock.callCount(), 1);
+  assert.equal(live.attempts[0].modelVersion, claudeModel);
+  assert.equal(live.remaining().day, 19);
+  assert.equal(schemas.analysis.properties.findings.minItems, 2);
+  assert.doesNotMatch(JSON.stringify(live.attempts), /synthetic-key|opaque-model-thought/);
+});
+
+test("a Claude response with locally invalid constraints, incomplete text or another model fails closed", async (t) => {
+  const live = provider(t, () => assert.fail("Gemini dispatched"), { provider: "claude" });
+  const replies = [
+    claudeResponse({ findings: [] }),
+    claudeResponse({ accepted: true }, { stop_reason: "max_tokens" }),
+    claudeResponse({ accepted: true }, { model: "claude-sonnet-5-5" }),
+  ];
+  const send = t.mock.method(globalThis, "fetch", async () => replies.shift());
+  await assert.rejects(live.ask({ ...request, schema: schemas.analysis, validate: validateAnalysis }), /invalid_output/);
+  await assert.rejects(live.ask(request), /invalid_output/);
+  await assert.rejects(live.ask(request), /unexpected_model_version/);
+  assert.equal(send.mock.callCount(), 3);
+});
+
+test("Anthropic overload retries consume the shared quota and honor Retry-After", async (t) => {
+  let time = 100_000;
+  const ledger = openLedger(database(t, () => ledger.close()), limits, () => time);
+  ledger.reserve();
+  const replies = [
+    Response.json({ error: { type: "overloaded_error", message: "synthetic-key" } },
+      { status: 529, headers: { "retry-after": "30" } }),
+    claudeResponse({ accepted: true }),
+  ];
+  const send = t.mock.method(globalThis, "fetch", async () => replies.shift());
+  const waits = [];
+  const live = liveProvider({ key: "synthetic-key", limits, ledger, provider: "claude", sleep: async (ms) => {
+    waits.push(ms);
+    assert.throws(() => ledger.reserve(), /provider_cooldown/);
+    time += ms;
+  } });
+  assert.deepEqual(await live.ask(request), { accepted: true });
+  assert.deepEqual(waits, [30_000]);
+  assert.equal(send.mock.callCount(), 2);
+  assert.equal(live.remaining().day, 17);
+  assert.deepEqual(live.attempts.map(({ status }) => status), ["http_529", "ok"]);
+  assert.equal(live.attempts[0].providerCode, "overloaded_error");
+  assert.doesNotMatch(JSON.stringify(live.attempts), /synthetic-key/);
+});
 
 test("validates structured responses using the exact model and one SDK attempt", async (t) => {
   const live = provider(t, async (input, options) => {
