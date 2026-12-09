@@ -27,10 +27,15 @@ export const sdkOptions = Object.freeze({
   retryOptions: Object.freeze({ attempts: 1 }),
 });
 
+const maxRetryWait = 30_000;
+const providerCodes = new Set(["service_unavailable", "deadline_exceeded", "rate_limit_exceeded",
+  "quota_exceeded", "too_many_requests", "invalid_request", "parameter_unknown", "failed_precondition",
+  "authentication", "permission_denied", "payment_required", "model_not_found", "api_error"]);
+
 function retryDelay(header) {
   if (!header) return null;
   const ms = /^\d+(\.\d+)?$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
-  return Number.isFinite(ms) ? Math.max(0, ms) : null;
+  return Number.isFinite(ms) ? Math.max(0, Math.ceil(ms)) : null;
 }
 
 export function liveProvider({ key, ledger, limits, sdk, sleep = delay }) {
@@ -49,7 +54,7 @@ export function liveProvider({ key, ledger, limits, sdk, sleep = delay }) {
         const start = performance.now();
         const record = { stage, api: "interactions", status: "transport_error", dispatched: false, ms: 0 };
         attempts.push(record);
-        let wait = null;
+        let retryIn = null;
         let upstream;
         try {
           const guardedFetch = async (url, options) => {
@@ -85,21 +90,32 @@ export function liveProvider({ key, ledger, limits, sdk, sleep = delay }) {
           const status = upstream && !upstream.ok ? upstream.status : error.status;
           if (Number.isInteger(status) && status >= 400 && status <= 599) {
             record.status = `http_${status}`;
-            wait = retryDelay(upstream?.headers.get("retry-after") ?? error.response?.headers?.get?.("retry-after"));
+            const code = error.error?.error?.code ?? error.error?.code;
+            if (providerCodes.has(code)) record.providerCode = code;
+            const wait = retryDelay(upstream?.headers.get("retry-after") ?? error.headers?.get?.("retry-after") ??
+              error.response?.headers?.get?.("retry-after"));
+            if (wait !== null) record.retryAfterMs = wait;
             if (status === 429) ledger.pause(Math.max(1000, wait ?? 60_000));
-            if (status === 503 && wait > 3000) ledger.pause(wait);
-            if (status !== 503 || retry || wait > 3000) throw new AgentError(record.status);
-          } else {
-            if (record.dispatched && record.status === "transport_error" &&
-                (/timeout/i.test(error.name) || performance.now() - start >= sdkOptions.timeout)) {
-              record.status = "transport_timeout";
+            if (status === 503) {
+              if (wait > 0) ledger.pause(wait);
+              if ((wait ?? 0) <= maxRetryWait) retryIn = Math.max(1000, wait ?? 0);
             }
+          } else if (record.dispatched && record.status === "transport_error" &&
+              (/timeout/i.test(error.name) || performance.now() - start >= sdkOptions.timeout)) {
+            record.status = "transport_timeout";
+            retryIn = 1000;
+          }
+          if (retry || retryIn === null || attempts.length >= limits.perRun) {
+            throw new AgentError(record.status);
+          }
+          const { minute, day } = ledger.remaining();
+          if (minute === 0 || day === 0) {
             throw new AgentError(record.status);
           }
         } finally {
           record.ms = Math.round(performance.now() - start);
         }
-        await sleep(Math.max(1000, wait));
+        await sleep(retryIn);
       }
     },
   };

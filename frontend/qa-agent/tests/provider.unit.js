@@ -142,6 +142,72 @@ test("counts a bounded 503 retry and keeps credentials outside attempt data", as
   assert.doesNotMatch(JSON.stringify(live.attempts), /synthetic-key/);
 });
 
+test("retries the same stage after Google's 30-second Retry-After using the real SDK", async (t) => {
+  let time = 100_000;
+  const path = database(t, () => ledger.close());
+  const ledger = openLedger(path, limits, () => time);
+  let dispatched = 0;
+  const waits = [];
+  t.mock.method(globalThis, "fetch", async () => {
+    dispatched += 1;
+    if (dispatched === 1) {
+      return Response.json({ error: { code: "service_unavailable", message: "synthetic-key" } }, {
+        status: 503, headers: { "retry-after": "30" },
+      });
+    }
+    return Response.json({ object: "interaction", id: "synthetic-id", status: "completed", model,
+      steps: [{ type: "model_output", content: [{ type: "text", text: '{"accepted":true}' }] }] });
+  });
+  const live = liveProvider({ key: "synthetic-key", limits, ledger, sleep: async (ms) => {
+    waits.push(ms);
+    assert.throws(() => ledger.reserve(), /provider_cooldown/);
+    time += ms;
+  } });
+  assert.deepEqual(await live.ask(request), { accepted: true });
+  assert.deepEqual(waits, [30_000]);
+  assert.equal(dispatched, 2);
+  assert.equal(live.remaining().day, 18);
+  assert.equal(live.attempts[0].providerCode, "service_unavailable");
+  assert.equal(live.attempts[0].retryAfterMs, 30_000);
+  assert.doesNotMatch(JSON.stringify(live.attempts), /synthetic-key/);
+});
+
+test("retries a dispatched SDK transport timeout once within the existing caps", async (t) => {
+  const path = database(t, () => ledger.close());
+  const ledger = openLedger(path, limits, () => 100_000);
+  let dispatched = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    dispatched += 1;
+    if (dispatched === 1) throw new DOMException("synthetic timeout", "TimeoutError");
+    return Response.json({ object: "interaction", id: "synthetic-id", status: "completed", model,
+      steps: [{ type: "model_output", content: [{ type: "text", text: '{"accepted":true}' }] }] });
+  });
+  const live = liveProvider({ key: "synthetic-key", limits, ledger, sleep: async (ms) => assert.equal(ms, 1000) });
+  assert.deepEqual(await live.ask(request), { accepted: true });
+  assert.deepEqual(live.attempts.map(({ status }) => status), ["transport_timeout", "ok"]);
+  assert.equal(dispatched, 2);
+  assert.equal(live.remaining().day, 18);
+});
+
+test("a 503 beyond the in-run wait budget keeps the cooldown without an extra dispatch", async (t) => {
+  const headers = new Headers({ "retry-after": "31" });
+  const live = provider(t, async () => { throw Object.assign(new Error("503"), { status: 503, headers }); }, {
+    sleep: async () => assert.fail("exceeded the in-run wait budget"),
+  });
+  await assert.rejects(live.ask(request), { message: "http_503" });
+  await assert.rejects(live.ask(request), { message: "provider_cooldown" });
+  assert.equal(live.attempts.length, 1);
+  assert.equal(live.attempts[0].retryAfterMs, 31_000);
+});
+
+test("a retry at the run limit reports the original 503 without waiting or dispatching", async (t) => {
+  const live = provider(t, async () => { throw Object.assign(new Error("503"), { status: 503 }); }, {
+    limits: { ...limits, perRun: 1 }, sleep: async () => assert.fail("waited without run budget"),
+  });
+  await assert.rejects(live.ask(request), { message: "http_503" });
+  assert.equal(live.attempts.length, 1);
+});
+
 for (const status of [403, 429]) {
   test(`stops on HTTP ${status} without leaking the provider message`, async (t) => {
     const live = provider(t, async () => { throw Object.assign(new Error("synthetic-key"), { status }); });
